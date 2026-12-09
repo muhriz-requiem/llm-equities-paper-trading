@@ -130,12 +130,18 @@ data/           the pinned backtest stats the README quotes
 python -m pip install -r requirements.txt
 python -m pytest tests -q          # 701 passed, no keys needed
 
-# measurement (needs a decision store: any sqlite with a `decisions` table)
-python analysis/decision_audit_v2.py --store data/decisions.sqlite3
+# measurement (the slim public decision store ships with the repo)
+python analysis/decision_audit_v2.py --store data/decisions_public.sqlite3
 python analysis/incremental_test.py
 python analysis/panel_build.py     # ~90 s, yfinance only
 python analysis/hypothesis_probe.py --offline
 ```
+
+`data/decisions_public.sqlite3` is the 1,222 stored decisions reduced to the
+fields the audit uses (ticker, quant features, analyst stances/confidences,
+debate winner, approval, regime timestamp). It reproduces every published IC
+and correlation; the forward returns come from Yahoo, so the measurement does
+not depend on trusting the author's summary.
 
 The live pipeline needs `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` and (for the LLM
 roles) an OpenAI-compatible endpoint; see `.env.example`. Nothing secret is

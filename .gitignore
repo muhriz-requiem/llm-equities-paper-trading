@@ -24,6 +24,7 @@ htmlcov/
 # --- Runtime state ---
 # Append-only SQLite decision/session audit log (regenerates on run).
 *.sqlite3
+!data/decisions_public.sqlite3
 *.sqlite3-shm
 *.sqlite3-wal
 
