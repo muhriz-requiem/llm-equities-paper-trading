@@ -1,0 +1,672 @@
+{
+ "model": "deepseek-v4.1-flash",
+ "tickers": [
+  "AAPL",
+  "NVDA",
+  "JPM",
+  "XLE",
+  "KO",
+  "JNJ",
+  "TSLA",
+  "WMT",
+  "XLF",
+  "DIS"
+ ],
+ "claims": [
+  {
+   "ticker": "AAPL",
+   "id": "AAPL-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -2.0
+     },
+     {
+      "feature": "gate_fear",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "positive",
+    "rationale": "When AAPL is 2sd below its 20-day mean and the fear gate confirms a panic tape, the marginal seller is a forced/emotional de-risker hitting bids into the close. Liquidity providers absorb that inventory only at a discount, so the closing print is depressed relative to the next auction. Once the forced flow stops at 16:00, the concession unwinds and the market-relative open gaps up.",
+    "falsifier": "Mean market-relative open-to-next-open gap for these rows is <= 0, or the point estimate is positive but below +5bp with a t-stat under 1.0 over the full sample."
+   }
+  },
+  {
+   "ticker": "AAPL",
+   "id": "AAPL-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_sell",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.5
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A SELL signal on heavier-than-usual volume means distribution is happening with real size, not noise. Sellers who could not finish their position during the session (participation caps, VWAP execution) carry residual supply into the next open and work it into the opening auction. The other side is under-informed dip-buyers who fade the first tick; they get run over, so the market-relative open prints below the prior close.",
+    "falsifier": "Conditional mean market-relative gap for these rows is >= 0, or it is negative by less than 5bp with a t-stat below 1.0."
+   }
+  },
+  {
+   "ticker": "AAPL",
+   "id": "AAPL-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "momentum",
+      "op": ">",
+      "value": 0.1
+     },
+     {
+      "feature": "volume_z",
+      "op": "<",
+      "value": 0.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A steep 10/5 close slope on light volume is a thin-tape drift, not accumulation: the buyers are price-insensitive momentum chasers and passive rebalancers who are done by the close. There is no institutional bid left overnight, and the closing print is marked up by a small number of trades. The opening auction reverts that markup, so the market-relative gap is negative.",
+    "falsifier": "Conditional mean market-relative gap for these rows is >= 0, or the negative estimate is smaller than 5bp with a t-stat below 1.0."
+   }
+  },
+  {
+   "ticker": "NVDA",
+   "id": "NVDA-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.5
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A close more than 1 SD above its 20-day mean on above-normal volume attracts late momentum buyers and retail chasing; market makers and profit-takers fade that demand after hours, leaving a sell imbalance into the next open. The market-relative overnight gap should be negative.",
+    "falsifier": "If the mean market-relative open gap for NVDA rows meeting these conditions is >= +0.05% over at least 30 observations, the claim is disproved."
+   }
+  },
+  {
+   "ticker": "NVDA",
+   "id": "NVDA-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<",
+      "value": -1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.5
+     }
+    ],
+    "direction": "positive",
+    "rationale": "An oversold close with elevated volume is consistent with capitulation/forced selling; longer-horizon buyers absorb that supply after hours, producing a market-relative bounce into the next open.",
+    "falsifier": "If the mean market-relative open gap for NVDA rows meeting these conditions is <= -0.05% over at least 30 observations, the claim is disproved."
+   }
+  },
+  {
+   "ticker": "NVDA",
+   "id": "NVDA-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "momentum",
+      "op": ">",
+      "value": 0.1
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.5
+     },
+     {
+      "feature": "volume_trend",
+      "op": ">",
+      "value": 0.0
+     }
+    ],
+    "direction": "positive",
+    "rationale": "A positive 10/5 close slope confirmed by above-normal volume and a rising volume trend indicates institutional accumulation rather than exhaustion; closing-auction buy imbalances should spill into a positive market-relative overnight gap.",
+    "falsifier": "If the mean market-relative open gap for NVDA rows meeting these conditions is <= 0.00% over at least 30 observations, the claim is disproved."
+   }
+  },
+  {
+   "ticker": "JPM",
+   "id": "JPM-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_buy",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "gate_fear",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.5
+     }
+    ],
+    "direction": "positive",
+    "rationale": "Panic-gate BUY on heavy volume means risk-parity and CTA deleveraging is being forced through the close. That flow is price-insensitive and finishes at the bell; overnight liquidity is thinner, so the same sellers are gone by the open and the gap fills back toward fair value relative to SPY.",
+    "falsifier": "Mean market-relative open gap for this subset is <= 0, or the subset's gap is not at least 5bp above the all-rows unconditional mean gap."
+   }
+  },
+  {
+   "ticker": "JPM",
+   "id": "JPM-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_sell",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "momentum",
+      "op": ">",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A SELL signal printed after a steep 10/5 slope on above-normal volume is late retail and momentum-chasing flow buying the close. That demand is transient and does not survive the auction; overnight the marginal buyer is absent and market makers fade the push, so JPM opens weak versus SPY.",
+    "falsifier": "Conditional mean market-relative overnight gap for this subset is >= 0 over the sample, or is not at least 5bp below the all-rows mean."
+   }
+  },
+  {
+   "ticker": "JPM",
+   "id": "JPM-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">=",
+      "value": 1.5
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 0.5
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A stretched close z-score on heavy volume is late chasing by buyers who must fill before the bell (index/flow-driven). Once that auction completes there is no residual bid; overnight holders are the ones who paid up, so the relative gap mean-reverts downward.",
+    "falsifier": "Mean market-relative open gap for this subset is positive, or its magnitude is under 3bp from zero, i.e. indistinguishable from the unconditional mean."
+   }
+  },
+  {
+   "ticker": "XLE",
+   "id": "XLE-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -0.5
+     },
+     {
+      "feature": "gate_fear",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "daily_vol",
+      "op": ">=",
+      "value": 0.012
+     }
+    ],
+    "direction": "positive",
+    "rationale": "A moderate XLE drawdown that also passes the fear gate, in an elevated-volatility regime, reflects forced short-horizon de-risking at the close. Liquidity providers absorbing that selling require compensation, so the next market-relative open tends to be above the close unless a sector-wide shock dominates.",
+    "falsifier": "Reject if the mean market-relative overnight gap for these rows is <= 0.00% on at least 30 non-overlapping XLE observations, or if the condition set fires on <5% of rows."
+   }
+  },
+  {
+   "ticker": "XLE",
+   "id": "XLE-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "momentum",
+      "op": ">=",
+      "value": 0.2
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.3
+     },
+     {
+      "feature": "gate_volume",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "positive",
+    "rationale": "Positive 10/5 close momentum with above-normal volume and a volume-gate pass is consistent with institutional accumulation or underreaction to energy-specific news. Close-based buyers leave residual demand that is more likely to execute at the next open, producing continuation relative to SPY.",
+    "falsifier": "Reject if the mean market-relative overnight gap for these rows is <= 0.00% on at least 30 non-overlapping XLE observations, or if the condition set fires on <5% of rows."
+   }
+  },
+  {
+   "ticker": "XLE",
+   "id": "XLE-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">=",
+      "value": 0.5
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.3
+     },
+     {
+      "feature": "gate_volume",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A stretched XLE close z-score with heavy confirmed volume looks like late-stage chase/exhaustion rather than fresh accumulation. Profit-taking and overnight liquidity provision should push the next market-relative open below the close.",
+    "falsifier": "Reject if the mean market-relative overnight gap for these rows is >= 0.00% on at least 30 non-overlapping XLE observations, or if the condition set fires on <5% of rows."
+   }
+  },
+  {
+   "ticker": "KO",
+   "id": "KO-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_buy",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "positive",
+    "rationale": "BUY fires only at z <= -2, where the close is set by sellers who are price-insensitive (risk trim, index/flow-driven exit) and are filled by liquidity providers. Those providers carry inventory overnight and must be paid a premium to hold it, so the market-relative open tends to print above the depressed close. The counterparty is the capitulating seller who cannot wait for the auction.",
+    "falsifier": "Mean market-relative close-to-open gap on BUY rows is <= 0, or the mean is positive but its t-stat is below 1.0 with at least 25 fires in KO's sample."
+   }
+  },
+  {
+   "ticker": "KO",
+   "id": "KO-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">=",
+      "value": 1.5
+     },
+     {
+      "feature": "gate_fear",
+      "op": "==",
+      "value": 0.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A 1.5+ sigma extension with the fear gate OFF means the move up happened without any stress/vol confirmation, i.e. it is late momentum chasing rather than repricing on news. No new information arrives overnight, so the marginal overnight buyer is a chaser paying up into a stale close; the close-to-open gap mean-reverts toward the 20-day mean, giving a negative market-relative gap.",
+    "falsifier": "Mean market-relative gap on this cell is >= 0, or is negative with a t-stat below 1.0 given at least 30 fires."
+   }
+  },
+  {
+   "ticker": "KO",
+   "id": "KO-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_sell",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "SELL rows are extended/overbought closes where the closing auction absorbed passive demand at the high of the day. The residual holders are short-horizon buyers who bought strength and are the natural sellers into the next open, while dealers who sold into the close are hedged and do not bid. Net effect: the open prints below the prior close relative to SPY.",
+    "falsifier": "Mean market-relative gap on SELL rows is >= 0, or negative with a t-stat below 1.0 and at least 25 fires."
+   }
+  },
+  {
+   "ticker": "JNJ",
+   "id": "JNJ-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -1.0
+     },
+     {
+      "feature": "gate_fear",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": -0.5
+     }
+    ],
+    "direction": "positive",
+    "rationale": "A fear-gate-confirmed dip with non-trivial volume is more likely forced/overreacting selling than new fundamental information. Liquidity providers absorbing that supply before the open should create a modest market-relative bounce in JNJ.",
+    "falsifier": "If at least 30 firings show mean market-relative close-to-next-open gap <= +2 bps, the claim is disproved."
+   }
+  },
+  {
+   "ticker": "JNJ",
+   "id": "JNJ-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">=",
+      "value": 1.0
+     },
+     {
+      "feature": "gate_volume",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "momentum",
+      "op": ">",
+      "value": -0.2
+     }
+    ],
+    "direction": "negative",
+    "rationale": "An extended z-score with volume confirmation and non-crashing momentum attracts late momentum buyers, while institutions use the strength/liquidity to distribute. That overnight supply should make JNJ underperform SPY into the next open.",
+    "falsifier": "If at least 30 firings show mean market-relative close-to-next-open gap >= -2 bps, the claim is disproved."
+   }
+  },
+  {
+   "ticker": "JNJ",
+   "id": "JNJ-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "daily_vol",
+      "op": ">",
+      "value": 1.0
+     },
+     {
+      "feature": "gate_breadth",
+      "op": "==",
+      "value": 0.0
+     },
+     {
+      "feature": "momentum",
+      "op": "<",
+      "value": 0.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "Elevated idiosyncratic volatility without breadth support and with negative momentum signals weak risk-bearing capacity. Overnight liquidity providers demand compensation, so JNJ should gap down relative to SPY.",
+    "falsifier": "If at least 30 firings show mean market-relative close-to-next-open gap >= 0 bps, the claim is disproved."
+   }
+  },
+  {
+   "ticker": "TSLA",
+   "id": "TSLA-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -1.5
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.5
+     }
+    ],
+    "direction": "positive",
+    "rationale": "A close 1.5 sigma under its 20-day mean on heavier-than-usual volume means the marginal seller is a forced/liquidation seller hitting bids into the bell. That imbalance is exhausted at the close; dealers who absorbed it mark inventory back up in the next opening auction, so the market-relative gap is positive.",
+    "falsifier": "Mean market-relative open gap for rows with z_score <= -1.5 and volume_z >= 0.5 comes in <= 0, or the mean is positive but under 5bp with |t| < 1 over the sample."
+   }
+  },
+  {
+   "ticker": "TSLA",
+   "id": "TSLA-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_sell",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "abs_z",
+      "op": ">=",
+      "value": 1.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "The generator flags SELL only when price is stretched from its mean and momentum has already rolled over. The other side is late momentum chasers exiting in the final hour; that supply clears against a thinner next-morning opening auction, so the relative gap leaks lower.",
+    "falsifier": "Mean market-relative gap conditional on signal_is_sell == 1 and abs_z >= 1 turns out >= 0, or the conditional mean is negative by less than 5bp with |t| < 1."
+   }
+  },
+  {
+   "ticker": "TSLA",
+   "id": "TSLA-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "momentum",
+      "op": ">=",
+      "value": 0.5
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.5
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A steep up-slope on heavy volume marks attention-driven buying that is executed late in the session by price-insensitive chasers. That demand is spent at the bell and does not carry into the opening auction, so the market-relative overnight gap gives part of it back.",
+    "falsifier": "Mean market-relative open gap for rows with momentum >= 0.5 and volume_z >= 0.5 comes in >= 0, or the negative mean is smaller than 5bp with |t| < 1."
+   }
+  },
+  {
+   "ticker": "WMT",
+   "id": "WMT-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.0
+     }
+    ],
+    "direction": "positive",
+    "rationale": "When WMT closes at least one 20-day standard deviation below its mean on normal-or-heavier volume, the marginal seller is likely a liquidity/forced seller rather than an informed fundamental seller. In a defensive large-cap like WMT, overnight auction participants tend to absorb that temporary discount, so the market-relative close-to-next-open gap should be positive.",
+    "falsifier": "Mean market-relative overnight gap <= 0 bps across at least 40 matching WMT observations."
+   }
+  },
+  {
+   "ticker": "WMT",
+   "id": "WMT-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">=",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.25
+     }
+    ],
+    "direction": "negative",
+    "rationale": "When WMT is extended at least one 20-day standard deviation above its mean and volume is above normal, the buying is more likely late momentum/retail flow into a low-beta defensive name. Overnight profit-taking and rotation out of defensive winners should leave WMT underperforming SPY from close to next open.",
+    "falsifier": "Mean market-relative overnight gap >= 0 bps across at least 30 matching WMT observations."
+   }
+  },
+  {
+   "ticker": "WMT",
+   "id": "WMT-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "daily_vol",
+      "op": ">=",
+      "value": 0.012
+     },
+     {
+      "feature": "momentum",
+      "op": "<=",
+      "value": -0.1
+     }
+    ],
+    "direction": "positive",
+    "rationale": "Elevated recent volatility combined with a negative 10/5 close slope means WMT has been used as a source of liquidity during a risk-off move. Because WMT is a defensive large-cap, that selling is more likely to be temporary portfolio-level de-risking than a permanent repricing, favoring a positive market-relative overnight reversal.",
+    "falsifier": "Mean market-relative overnight gap <= 0 bps across at least 40 matching WMT observations."
+   }
+  },
+  {
+   "ticker": "XLF",
+   "id": "XLF-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -1.25
+     }
+    ],
+    "direction": "positive",
+    "rationale": "Deep 20-day underperformance in XLF is typically produced by mechanical sellers (stop-loss cascades, vol-target/risk-parity deleveraging in financials) who execute into the closing auction, leaving an MOC imbalance that pushes the close below fair value. The counterparty is the overnight liquidity provider who buys that overshoot; the gap from close to next open captures the partial retracement, measured relative to SPY so a market-wide bounce does not explain it.",
+    "falsifier": "Across all firings (expect ~10% of days, require at least 40 observations), the mean market-relative overnight gap is <= 0 bps, or its t-stat is < 1.0, or the point estimate is below +5 bps. Any of these kills the claim."
+   }
+  },
+  {
+   "ticker": "XLF",
+   "id": "XLF-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "momentum",
+      "op": "<=",
+      "value": -0.2
+     },
+     {
+      "feature": "volume_z",
+      "op": ">=",
+      "value": 0.5
+     }
+    ],
+    "direction": "negative",
+    "rationale": "A negative 10/5 close slope on above-average volume in XLF signals genuine institutional distribution rather than noise: portfolio trades and sector de-risking are worked over multiple sessions, so residual sell orders hit the next open. The counterparty is the buyer anchoring on yesterday's close and treating the decline as cheap; relative to SPY, the unfinished supply keeps the open gap negative.",
+    "falsifier": "Across firings (expect ~10-20% of days, require at least 40 observations), the mean market-relative overnight gap is >= 0 bps, or the negative point estimate is smaller than 5 bps in magnitude. Either result kills the claim."
+   }
+  },
+  {
+   "ticker": "XLF",
+   "id": "XLF-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": ">=",
+      "value": 1.5
+     }
+    ],
+    "direction": "negative",
+    "rationale": "Symmetric to the oversold case: XLF trading 1.5+ standard deviations above its 20-day mean is usually flow-driven (momentum chasing, ETF/sector allocation into the close) rather than news-driven. The counterparty is the momentum buyer paying up in the closing auction; overnight the flow engine stops, market makers fade the imbalance, and the open gives back part of the premium relative to SPY.",
+    "falsifier": "Across firings (expect ~7% of days, require at least 30 observations), the mean market-relative overnight gap is >= 0 bps, or the negative point estimate is smaller than 5 bps in magnitude. Either result kills the claim."
+   }
+  },
+  {
+   "ticker": "DIS",
+   "id": "DIS-1",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "z_score",
+      "op": "<=",
+      "value": -2.0
+     },
+     {
+      "feature": "gate_volume",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "positive",
+    "rationale": "Deep oversold (z<=-2) with volume confirmation means the forced/capitulation seller is being absorbed by real buyers, not just bid-side withdrawal. Inventory that market makers take on in the closing auction is hedged overnight and must be priced with a concession, so the open prints above the close relative to SPY.",
+    "falsifier": "Mean market-relative open gap for this subset is <= 0, or its t-stat is below 1.0 over the sample; a single quarter of negative mean would also count as disproof."
+   }
+  },
+  {
+   "ticker": "DIS",
+   "id": "DIS-2",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "signal_is_sell",
+      "op": "==",
+      "value": 1.0
+     },
+     {
+      "feature": "volume_z",
+      "op": ">",
+      "value": 1.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "Sell signal on heavier-than-usual volume indicates informed distribution that is not finished at the close. Overnight there is no continuous auction to absorb residual supply, so sellers must concede price to the opening print; the gap continues lower relative to SPY.",
+    "falsifier": "Mean market-relative gap for sell-signal/high-volume rows is >= 0, or the subset mean is positive in more than half of the sampled quarters."
+   }
+  },
+  {
+   "ticker": "DIS",
+   "id": "DIS-3",
+   "claim": {
+    "conditions": [
+     {
+      "feature": "daily_vol",
+      "op": ">",
+      "value": 0.03
+     },
+     {
+      "feature": "signal_is_buy",
+      "op": "==",
+      "value": 1.0
+     }
+    ],
+    "direction": "negative",
+    "rationale": "In high-volatility regimes, buy signals are often knife-catching: overnight liquidity providers widen spreads and cut inventory limits, so the closing bid is inflated by late index/buyback flow and the open reverts. The gap should sit below zero relative to SPY.",
+    "falsifier": "The high-vol buy-signal subset has a mean market-relative gap >= 0, or a win rate above 55% with a t-stat above 1.5."
+   }
+  }
+ ]
+}

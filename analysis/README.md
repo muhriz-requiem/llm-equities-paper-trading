@@ -149,11 +149,12 @@ First run, 2026-12-07 (10 names × 3 claims, deepseek-v4.1-flash, `high`):
 |---|---|
 | claims produced / scored / eligible (5–80% firing) | 30 / 28 / 19 |
 | claims with \|t\| > 2 on test | **0** (expected 1.0 at 5% by chance) |
-| best eligible claim | `XLE momentum >= 0.2; volume_z >= 0.3; gate_volume == 1` → t = +1.19 |
-| worst eligible claim | `WMT z_score >= 1; volume_z >= 0.25` → t = −1.71 (wrong sign) |
+| largest positive t | `XLE momentum >= 0.2; volume_z >= 0.3; gate_volume == 1` → t = +1.19 |
+| largest absolute t (negative direction) | `WMT z_score >= 1; volume_z >= 0.25` → t = −1.71 |
 | permutation null best \|t\| | p50 1.84, **p95 2.66**, p99 2.90 |
 
-The best claim in the set is **below the median** of the permutation null —
+The largest absolute statistic in the set (1.70) is **below the median** of the
+permutation null (1.84) —
 i.e. below what a random reshuffle of returns typically produces. Verdict: on
 this vocabulary and horizon, the hypothesis layer produced nothing that survives
 out of sample. That is a result, not a harness failure: it says the creative
@@ -218,3 +219,54 @@ Consequences for this measurement:
 - The `institutional` analyst returned `neutral` at confidence 0.04 on **100%**
   of 406 rows — it carries no information. The ensemble score still includes it
   at equal weight, which dilutes the roles that do read data.
+
+---
+
+## Verifying the numbers: `verify_claims.py`, `benchmark_conventions.py`, `make_figures.py`
+
+Three scripts exist so a reader does not have to trust the prose.
+
+```
+python analysis/verify_claims.py           # 44 checks, each against its artefact
+python analysis/benchmark_conventions.py   # annualisation and horizon, both ways
+python analysis/make_figures.py --out figures
+```
+
+`verify_claims.py` prints PASS/FAIL per claim: the v1 portfolio figures, the cost
+model, both costed BUY sides, the decision-store counts, the rank ICs
+(recomputed from the join, not re-read), and the probe statistics. It exits
+non-zero if any check fails. `panel.csv` is the one input it will not download
+for you; the panel checks report SKIP until `panel_build.py` has run.
+
+### Annualisation: two conventions, one of them wrong
+
+The decision grid is **not** the calendar. The sleeve takes one overnight bet per
+decision date: 299 bets over 1.88 years, about **159 a year**, not 252. The
+stored metrics annualise both series with `sqrt(252)`, which deflates the sleeve
+and inflates the index, because the index's returns on decision dates span
+multi-session gaps (119 of 298 dates follow a gap of more than one session, up to
+22 days).
+
+Measured both ways:
+
+| | stored (`sqrt(252)`) | comparable basis |
+|---|---:|---:|
+| sleeve Sharpe | −0.40 | **−0.32** (159 bets/yr) |
+| SPY Sharpe | 1.23 | **+0.99** (466 calendar sessions) |
+| correlation with SPY | 0.071 (298 dates) | **0.031** (179 matched one-session nights) |
+
+Total returns are unaffected: sleeve **−5.4%**, SPY **+33.8%** on the decision
+dates and **+32.9%** on the calendar series. Maximum drawdowns are unaffected:
+−12.8% and −18.6%.
+
+The correlation is the one that moves most, and it moves in the direction the
+paper's argument needs: on like-for-like one-session pairs the sleeve and the
+index co-move *less* (0.031), not more. Quoting 0.071 as "near-zero co-movement"
+is defensible but loose; quoting 0.031 is exact.
+
+A 14.2% single-day move in the stored index series on 2025-05-13 looks like an
+error and is not one: it is 22 calendar sessions of SPY compounded, because the
+previous decision date was three weeks earlier. Every such value in the series
+was checked against a fresh close-to-close series; 79% of dates match to 1e-6
+and the rest are gap-spanning values.
+

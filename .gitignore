@@ -35,13 +35,20 @@ data/cache/
 data/portfolio_backtest_max.json
 data/backtest_walkforward.json
 data/volume_gate_sweep*.json
+# the cost-free sweep is the artefact behind the gross BUY statistics the paper quotes
+!data/volume_gate_sweep_free.json
 data/universe_sp400.json
 
 # --- Orchestration task boards (machine-local) ---
 .agent/
 
 # --- Regenerable analysis output (audit joins, panels, score tables) ---
-analysis/out/
+# The three small outputs a reader needs to check the paper are shipped;
+# panel.csv (~10 MB) is rebuilt by panel_build.py in ~90 s.
+analysis/out/*
+!analysis/out/decision_audit_v2.csv
+!analysis/out/hypotheses.json
+!analysis/out/hypothesis_scores.csv
 
 # --- Editors / OS ---
 .idea/

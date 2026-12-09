@@ -31,8 +31,14 @@ part fails, and testing whether a different bet can be measured at all.
 | Sharpe | **−0.40** | 1.23 |
 | Max drawdown | −12.8% | −18.6% |
 
+Sharpe here is annualised with `sqrt(252)`, as the artefact stores it, on decision
+dates rather than calendar sessions: 299 overnight bets over 1.88 years. On a
+comparable basis the sleeve is **−0.32** (159 bets a year) against **+0.99** for
+SPY over 466 sessions; `analysis/benchmark_conventions.py` prints both.
+
 Daily-return correlation with the index: **0.07** — it is not a diversifier that
-happened to lag, it is a separate losing bet.
+happened to lag, it is a separate losing bet. On the 179 decision dates that
+follow a single session, which is the like-for-like comparison, it is **0.03**.
 
 `data/portfolio_backtest.json`, stake `0.20`, `cost_bps` 10, 299 days, 794
 trades, average deployed 53.1%.
@@ -87,7 +93,8 @@ falsifiable, mechanically checkable predicates over a fixed feature vocabulary,
 then scored them out of sample on a 3-year panel (36,261 rows, 711 dates,
 no look-ahead), with a permutation control for the 30-claim multiple-testing
 problem: **0 of 19 eligible claims** reached |t| > 2 on the held-out slice; the
-best (1.19) sat *below* the median of the shuffled null (1.84).
+largest absolute statistic (1.70, and negative in direction) sat *below* the
+median of the shuffled null (1.84).
 
 **The constraint is observation rate, not intelligence.** The quant BUY fires on
 ~2% of name-days (10 of 475) — roughly one trade a night. At ~1.8% of equity per
