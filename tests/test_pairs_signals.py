@@ -7,7 +7,6 @@ stop loss, hold), plus the fail-open degradation paths.
 
 import math
 
-import numpy as np
 import pandas as pd
 import pytest
 

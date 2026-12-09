@@ -1,0 +1,268 @@
+{
+ "vix_panic_level": 25.0,
+ "vix_backwardation": 1.0,
+ "n_panic_days": 50,
+ "defensive": {
+  "SH": {
+   "n": {
+    "all": 80,
+    "panic": 0,
+    "non_panic": 80
+   },
+   "stats": {
+    "all": {
+     "n_trades": 80,
+     "win_rate": 0.3625,
+     "avg_win": 0.00294211223706385,
+     "avg_loss": 0.003199780927368505,
+     "payoff_ratio": 0.9194730213869481,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -3.9999094597525504,
+     "sortino": -5.0045989465821235,
+     "calmar": -14.396495643142924,
+     "omega": 0.5228376003964998
+    },
+    "panic": {
+     "n_trades": 0,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": null,
+     "sortino": null,
+     "calmar": null,
+     "omega": null
+    },
+    "non_panic": {
+     "n_trades": 80,
+     "win_rate": 0.3625,
+     "avg_win": 0.00294211223706385,
+     "avg_loss": 0.003199780927368505,
+     "payoff_ratio": 0.9194730213869481,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -3.9999094597525504,
+     "sortino": -5.0045989465821235,
+     "calmar": -14.396495643142924,
+     "omega": 0.5228376003964998
+    }
+   }
+  },
+  "PSQ": {
+   "n": {
+    "all": 75,
+    "panic": 0,
+    "non_panic": 75
+   },
+   "stats": {
+    "all": {
+     "n_trades": 75,
+     "win_rate": 0.4,
+     "avg_win": 0.005019753020619863,
+     "avg_loss": 0.0034713370975627124,
+     "payoff_ratio": 1.446057492988601,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -0.200636470507527,
+     "sortino": -0.23366725366218605,
+     "calmar": -1.4599709105637302,
+     "omega": 0.9640383286590672
+    },
+    "panic": {
+     "n_trades": 0,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": null,
+     "sortino": null,
+     "calmar": null,
+     "omega": null
+    },
+    "non_panic": {
+     "n_trades": 75,
+     "win_rate": 0.4,
+     "avg_win": 0.005019753020619863,
+     "avg_loss": 0.0034713370975627124,
+     "payoff_ratio": 1.446057492988601,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -0.200636470507527,
+     "sortino": -0.23366725366218605,
+     "calmar": -1.4599709105637302,
+     "omega": 0.9640383286590672
+    }
+   }
+  },
+  "GLD": {
+   "n": {
+    "all": 80,
+    "panic": 5,
+    "non_panic": 75
+   },
+   "stats": {
+    "all": {
+     "n_trades": 80,
+     "win_rate": 0.525,
+     "avg_win": 0.006309751185687874,
+     "avg_loss": 0.0071083886030103875,
+     "payoff_ratio": 0.8876485991516709,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -0.09260290522813235,
+     "sortino": -0.08338812019513712,
+     "calmar": -1.8663184957230354,
+     "omega": 0.9810852937992152
+    },
+    "panic": {
+     "n_trades": 5,
+     "win_rate": 0.8,
+     "avg_win": 0.013563759467241365,
+     "avg_loss": 0.010826631054323799,
+     "payoff_ratio": 1.2528144165238224,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": 8.696749679419037,
+     "sortino": 7.066354523866265,
+     "calmar": 63.85435073373219,
+     "omega": 5.01125766609529
+    },
+    "non_panic": {
+     "n_trades": 75,
+     "win_rate": 0.5066666666666667,
+     "avg_win": 0.00554617136657698,
+     "avg_loss": 0.007007895563785701,
+     "payoff_ratio": 0.7914175255746689,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -0.9994941361031713,
+     "sortino": -0.8654303535222448,
+     "calmar": -7.936140059918653,
+     "omega": 0.8128071884280385
+    }
+   }
+  },
+  "TLT": {
+   "n": {
+    "all": 137,
+    "panic": 8,
+    "non_panic": 129
+   },
+   "stats": {
+    "all": {
+     "n_trades": 137,
+     "win_rate": 0.48905109489051096,
+     "avg_win": 0.0050642911613368955,
+     "avg_loss": 0.006484097818135564,
+     "payoff_ratio": 0.7810325049650594,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -1.7641752903395846,
+     "sortino": -1.7277656516993878,
+     "calmar": -13.879428653154568,
+     "omega": 0.7475596833236996
+    },
+    "panic": {
+     "n_trades": 8,
+     "win_rate": 0.25,
+     "avg_win": 0.012745208442944689,
+     "avg_loss": 0.00857586964619352,
+     "payoff_ratio": 1.4861709621019914,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -4.834727656066196,
+     "sortino": -7.6152168011198365,
+     "calmar": -10.460500361902243,
+     "omega": 0.49539032070066386
+    },
+    "non_panic": {
+     "n_trades": 129,
+     "win_rate": 0.5038759689922481,
+     "avg_win": 0.004827955244979732,
+     "avg_loss": 0.0062879942092551305,
+     "payoff_ratio": 0.7678052943931777,
+     "kelly_fraction": null,
+     "usable": false,
+     "sharpe": -1.5018168503893974,
+     "sortino": -1.419781634259363,
+     "calmar": -10.833747229352527,
+     "omega": 0.7798022521180711
+    }
+   }
+  }
+ },
+ "market_panic": {
+  "SPY": {
+   "panic_n": 50,
+   "panic_mean_bps": 18.4438792893461,
+   "panic_median_bps": 26.11424101590987,
+   "nonpanic_n": 1203,
+   "nonpanic_mean_bps": 2.237560339708135
+  },
+  "QQQ": {
+   "panic_n": 50,
+   "panic_mean_bps": 23.5130720460847,
+   "panic_median_bps": 24.408618255894467,
+   "nonpanic_n": 1203,
+   "nonpanic_mean_bps": 2.864952383624269
+  }
+ },
+ "universe51_aggregate": {
+  "n_trades": 6128,
+  "win_rate": 0.427056135770235,
+  "avg_win": 0.007294768445467861,
+  "avg_loss": 0.007634145487127832,
+  "payoff_ratio": 0.9555448553826744,
+  "kelly_fraction": null,
+  "usable": false,
+  "sharpe": -1.5735400437494316,
+  "sortino": -1.6796153522901682,
+  "calmar": -15.874131484628345,
+  "omega": 0.7122360827503443
+ },
+ "defensive_pooled": {
+  "n": {
+   "all": 372,
+   "panic": 13,
+   "non_panic": 359
+  },
+  "stats": {
+   "all": {
+    "n_trades": 372,
+    "win_rate": 0.45161290322580644,
+    "avg_win": 0.005001374423225656,
+    "avg_loss": 0.005114728484656863,
+    "payoff_ratio": 0.9778377167485536,
+    "kelly_fraction": null,
+    "usable": false,
+    "sharpe": -1.1474873123552232,
+    "sortino": -1.1618583355506533,
+    "calmar": -14.296813248130341,
+    "omega": 0.8052781196752793
+   },
+   "panic": {
+    "n_trades": 13,
+    "win_rate": 0.46153846153846156,
+    "avg_win": 0.01329090912580914,
+    "avg_loss": 0.008897406990212131,
+    "payoff_ratio": 1.4937957924629295,
+    "kelly_fraction": null,
+    "usable": false,
+    "sharpe": 1.5069450177794463,
+    "sortino": 1.943662109085,
+    "calmar": 6.529030460736166,
+    "omega": 1.2803963935396538
+   },
+   "non_panic": {
+    "n_trades": 359,
+    "win_rate": 0.45125348189415043,
+    "avg_win": 0.004694354619426268,
+    "avg_loss": 0.004980318588520381,
+    "payoff_ratio": 0.9425811895340873,
+    "kelly_fraction": null,
+    "usable": false,
+    "sharpe": -1.355944697651239,
+    "sortino": -1.3272555807241977,
+    "calmar": -13.180506246609445,
+    "omega": 0.7751175264188941
+   }
+  }
+ }
+}

@@ -23,7 +23,7 @@ if not _impl_ready():
                 allow_module_level=True)
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pandas as pd
 import pytest

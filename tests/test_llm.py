@@ -25,7 +25,6 @@ import asyncio
 import json
 
 import pytest
-from pydantic import BaseModel
 
 from src.agents.llm import LLMClient, LLMError
 from src.agents.models import AnalystReport
@@ -150,3 +149,64 @@ def test_aclose_swallows_close_errors():
     client._client = _Broken()
     asyncio.run(client.aclose())  # must not raise
     assert client._client is None
+
+
+# ---------------------------------------------------------------------------
+# Reasoning effort (2026-12-02: deepseek-v4.1-flash, role-aware defaults)
+# ---------------------------------------------------------------------------
+
+
+def _recording_client(monkeypatch, **kwargs):
+    """LLMClient whose _chat records the resolved effort."""
+    seen = []
+
+    class _Rec(LLMClient):
+        async def _chat(self, system, user, effort):
+            seen.append(effort)
+            return "ok"
+
+    return _Rec(**kwargs), seen
+
+
+def test_default_effort_comes_from_env(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "max")
+    monkeypatch.delenv("LLM_REASONING_EFFORT_DEBATE", raising=False)
+    client = LLMClient()
+    assert client.default_effort == "max"
+    assert client.debate_effort == "max"
+
+
+def test_debate_effort_can_exceed_analyst_effort(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    monkeypatch.setenv("LLM_REASONING_EFFORT_DEBATE", "max")
+    client = LLMClient()
+    assert client.default_effort == "high"
+    assert client.debate_effort == "max"
+
+
+def test_explicit_constructor_effort_wins(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "low")
+    client = LLMClient(effort="max")
+    assert client.default_effort == "max"
+
+
+def test_junk_effort_falls_back_to_low(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "turbo")
+    monkeypatch.setenv("LLM_REASONING_EFFORT_DEBATE", "ultra")
+    client = LLMClient()
+    assert client.default_effort == "low"
+    assert client.debate_effort == "low"
+
+
+def test_complete_uses_configured_effort(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    client, seen = _recording_client(monkeypatch)
+    asyncio.run(client.complete("sys", "user"))
+    assert seen == ["high"]
+
+
+def test_complete_explicit_effort_overrides_default(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "high")
+    client, seen = _recording_client(monkeypatch)
+    asyncio.run(client.complete("sys", "user", effort="max"))
+    assert seen == ["max"]

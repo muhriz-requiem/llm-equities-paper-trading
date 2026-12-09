@@ -3,7 +3,6 @@
 Manual run: ALPACA_API_KEY=... ALPACA_SECRET_KEY=... python -m src.pipeline.smoke AAPL MSFT --dry-run
 """
 
-import asyncio
 import inspect
 import os
 from pathlib import Path

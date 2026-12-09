@@ -3,7 +3,6 @@ import os
 from typing import Any, Optional
 
 import pandas as pd
-import numpy as np
 
 # ---------------------------------------------------------------------------
 # Env-tunable entry thresholds (defaults match the original fixed rules).

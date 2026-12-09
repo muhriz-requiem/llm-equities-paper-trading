@@ -34,6 +34,7 @@ from typing import Any
 import pandas as pd
 
 from src.agents.flow_analyst import build_flow_report
+from src.agents.models import DebateRecord
 from src.quant.correlation import correlation_clusters
 from src.quant.signals import attach_regime_features
 
@@ -55,6 +56,24 @@ def _close_of(prices: Any) -> Any:
             close = close.iloc[:, 0]
         return close
     return prices
+
+def _neutral_debate(ticker: str) -> DebateRecord:
+    """Fail-open debate sentinel (``NO-DATA`` contract, mirrors analysts).
+
+    Sizing treats an ``undecided`` winner as a no-op (item 10) and the
+    citations gate accepts any non-empty string list, so a debate that
+    failed (transport/auth/unparseable output) degrades to a neutral
+    record instead of aborting the whole batch or trapping every ticker
+    behind the citations veto.
+    """
+    return DebateRecord.model_validate({
+        "ticker": ticker,
+        "bull_points": ["NO-DATA: debate unavailable this run"],
+        "bear_points": ["NO-DATA: debate unavailable this run"],
+        "winner": "undecided",
+        "citations": ["NO-DATA: debate unavailable this run"],
+    })
+
 
 try:
     # TASK-7010A introduced the shared pipeline state container.
@@ -273,9 +292,12 @@ async def run_pipeline(
             "options_flow": options_flow,
         }
         if precomputed is not None:
-            # Cheap cycle: reuse the last full analysis verbatim.
+            # Cheap cycle: reuse the last full analysis verbatim.  A debate
+            # the cheap cycle cannot find (or one stored as None) degrades
+            # to the neutral sentinel instead of crashing evaluate_risk's
+            # debate.citations attribute access.
             reports = precomputed.get("reports") or {}
-            debate = precomputed.get("debate")
+            debate = precomputed.get("debate") or _neutral_debate(ticker)
         else:
             reports = await _maybe_await(run_analysts, ticker, inputs, client=client)
             # Deterministic flow-synthesis report (advisory, zero LLM cost):
@@ -287,7 +309,15 @@ async def run_pipeline(
             if flow_report is not None:
                 reports = dict(reports)
                 reports["flow"] = flow_report
-            debate = await _maybe_await(run_debate, ticker, reports, client=client)
+            try:
+                debate = await _maybe_await(run_debate, ticker, reports, client=client)
+            except Exception:
+                # Fail-open: ONE debate error degrades this ticker to the
+                # neutral sentinel and never aborts the whole batch
+                # (2026-11-08 cloud run: an unhandled LLMError here killed
+                # all 28 tickers at the LG eviction; the analyst stage has
+                # the same per-stage isolation).
+                debate = _neutral_debate(ticker)
         risk_decision = await _maybe_await(
             evaluate_risk,
             ticker,

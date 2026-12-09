@@ -1,6 +1,5 @@
 import logging
 import logging.handlers
-import os
 from typing import Optional
 
 # Global flag to track if logging has been configured

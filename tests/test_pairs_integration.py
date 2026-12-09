@@ -7,14 +7,12 @@ pairs-free.
 """
 
 import asyncio
-import math
 
 import pandas as pd
 import pytest
 
 from src.pipeline.graph import run_pipeline
-from src.agents.models import (AnalystReport, DebateRecord, OrderPlan,
-                               RiskDecision)
+from src.agents.models import (AnalystReport, DebateRecord, RiskDecision)
 from src.pairs.book import PairBook
 from src.pairs.signals import PairSignal
 

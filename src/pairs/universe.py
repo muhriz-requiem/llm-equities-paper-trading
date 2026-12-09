@@ -20,7 +20,6 @@ fallback file read.
 
 from __future__ import annotations
 
-import json
 import io
 import math
 from pathlib import Path

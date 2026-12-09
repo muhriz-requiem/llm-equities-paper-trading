@@ -39,6 +39,9 @@ data/universe_sp400.json
 # --- Orchestration task boards (machine-local) ---
 .agent/
 
+# --- Regenerable analysis output (audit joins, panels, score tables) ---
+analysis/out/
+
 # --- Editors / OS ---
 .idea/
 .vscode/

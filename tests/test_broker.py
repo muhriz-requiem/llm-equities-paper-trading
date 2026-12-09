@@ -20,11 +20,12 @@ if not _impl_ready():
     pytest.skip("implementation module(s) not present yet (tests-first)",
                 allow_module_level=True)
 
+from decimal import Decimal
+
 import pytest
 
 from src.agents.models import OrderPlan
 from src.broker.alpaca import AlpacaClient, RateLimiter
-
 
 def _order(ticker="AAPL", side="buy", qty=10, price=227.5) -> OrderPlan:
     return OrderPlan.model_validate({
@@ -96,7 +97,26 @@ def test_sell_orders_stay_quantity_based(monkeypatch):
     assert payload["type"] == "market"
     assert payload["side"] == "sell"
     assert "notional" not in payload
-    assert float(payload["qty"]) == 12.345679
+    # Exact 9-decimal form, not a 6-dp rounding of it.
+    assert payload["qty"] == "12.3456789"
+
+
+def test_sell_qty_never_rounds_above_held_fractional_position(monkeypatch):
+    """Regression (2026-11-16..12-02): six-decimal rounding turned a
+    0.018868792 SPY position into a 0.018869 request.  The broker answered
+    ``403 insufficient qty available`` on every exit attempt, and the raise
+    aborted the whole entry cycle -- the position sat 16 days and no trade
+    ever ran again."""
+    client = AlpacaClient(key="k", secret="s", paper_only=True)
+    posted = []
+    monkeypatch.setattr(client, "_post",
+                        lambda path, payload: posted.append(payload) or {})
+
+    client.submit_limit_orders(
+        [_order(ticker="SPY", side="sell", qty=0.018868792, price=739.316)])
+
+    assert posted[0]["qty"] == "0.018868792"
+    assert Decimal(posted[0]["qty"]) <= Decimal("0.018868792")
 
 
 def test_get_account_uses_get_seam(monkeypatch):
@@ -182,3 +202,48 @@ def test_rate_limiter_wired_into_client():
     client = AlpacaClient(key="k", secret="s", paper_only=True)
     assert isinstance(client.rate_limiter, RateLimiter)
     assert client.rate_limiter.max_per_minute <= 200
+
+def test_error_response_body_reaches_log(monkeypatch, capsys):
+    """HTTP errors print status + response body before re-raising: the
+    body is where the broker states WHY (week one's five invisible 403s
+    on /v2/orders happened because raise_for_status() discarded it)."""
+    import sys
+    import types
+
+    class _FakeResponse:
+        status_code = 403
+        text = '{"code":40310000,"message":"forbidden: test reason"}'
+
+        def raise_for_status(self):
+            raise RuntimeError("http error")
+
+    fake_httpx = types.SimpleNamespace(
+        post=lambda url, json=None, headers=None, timeout=None: _FakeResponse())
+    monkeypatch.setitem(sys.modules, "httpx", fake_httpx)
+    client = AlpacaClient(key="k", secret="s", paper_only=True)
+    with pytest.raises(RuntimeError):
+        client._post("/v2/orders", {"symbol": "AAPL", "notional": "1.00"})
+    out = capsys.readouterr().out
+    assert "broker POST /v2/orders -> HTTP 403" in out
+    assert "forbidden: test reason" in out
+
+
+def test_order_payload_carries_time_in_force(monkeypatch):
+    """The payload's time_in_force rides the OrderPlan: "opg" exits rest
+    for the next open; default stays "day"."""
+    client = AlpacaClient(key="k", secret="s", paper_only=True)
+    posted = []
+
+    def fake_post(path, payload):
+        posted.append((path, payload))
+        return {"id": "o", "status": "accepted"}
+
+    monkeypatch.setattr(client, "_post", fake_post)
+    opg_order = OrderPlan.model_validate({
+        "ticker": "AAPL", "side": "sell", "quantity": 2.0,
+        "limit_price": 227.5, "rationale": "t", "time_in_force": "opg"})
+    client.submit_limit_orders([opg_order])
+    assert posted[0][1]["time_in_force"] == "opg"
+    assert posted[0][1]["type"] == "market"
+    client.submit_limit_orders([_order(side="sell", qty=2.0)])
+    assert posted[1][1]["time_in_force"] == "day"

@@ -138,8 +138,17 @@ def _components(submit: bool = False, cache: Optional[Dict[str, Any]] = None,
     components: Dict[str, Any] = {}
 
     # -- LLM client (lazy, import-safe, no network at construction time) --
+    # ``LLMClient`` itself also resolves LLM_API_KEY/OPENROUTER_API_KEY from
+    # the environment when ``api_key`` is empty; this explicit pass-through
+    # keeps pre-existing OpenRouter envs working while allowing an
+    # LLM_BASE_URL/LLM_MODEL retarget (e.g. OpenCode Go's gateway).
     try:
-        components["client"] = LLMClient(api_key=os.environ.get("OPENROUTER_API_KEY"))
+        components["client"] = LLMClient(
+            api_key=os.environ.get("LLM_API_KEY")
+            or os.environ.get("OPENROUTER_API_KEY"),
+            base_url=os.environ.get("LLM_BASE_URL") or None,
+            model=os.environ.get("LLM_MODEL") or None,
+        )
     except Exception:
         try:
             components["client"] = LLMClient(api_key=None)
@@ -1200,8 +1209,6 @@ def pairs_discover(
     """
     from datetime import date
 
-    from src.pairs.book import PairBook
-
     components = _components(with_pairs=True)
     book = components.get("pair_book")
     if book is None:
@@ -1746,6 +1753,49 @@ def _recent_actions(session_store: SessionStore, days: int = 7) -> List[dict]:
     return actions
 
 
+def _split_fractional_exits(
+    orders: List[Dict[str, Any]], is_open: bool
+) -> tuple[List[Dict[str, Any]], List[str]]:
+    """Split exit orders into (submittable now, deferred tickers).
+
+    Broker rule (observed 2026-11-26, HTTP 422 "fractional orders must be
+    DAY orders"): a fractional quantity cannot ride an ``opg`` order, so
+    outside regular hours a fractional exit cannot be armed for the
+    opening auction at all.  It is deferred to the post-open run, which
+    submits a DAY market order inside the session.  Whole shares keep the
+    opg path and therefore the exit-at-open contract.
+    """
+    if is_open:
+        return list(orders), []
+    kept: List[Dict[str, Any]] = []
+    deferred: List[str] = []
+    for order in orders:
+        try:
+            qty = float(order.get("quantity") or 0.0)
+        except (TypeError, ValueError):
+            qty = 0.0
+        whole = math.isfinite(qty) and abs(qty - round(qty)) < 1e-9
+        if whole:
+            kept.append(order)
+        else:
+            deferred.append(str(order.get("ticker") or ""))
+    return kept, deferred
+
+
+def _live_positions(broker: Any) -> Dict[str, float]:
+    """Symbol -> held quantity from the broker (raises on transport error)."""
+    positions: Dict[str, float] = {}
+    for row in broker.get_positions():
+        try:
+            qty = float(row.get("qty") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        symbol = str(row.get("symbol") or "").upper()
+        if symbol and math.isfinite(qty) and qty != 0.0:
+            positions[symbol] = qty
+    return positions
+
+
 def _exit_reference_prices(tickers: set) -> Dict[str, float]:
     """Last close per ticker for exit-order notional (fail-open to skip)."""
     prices: Dict[str, float] = {}
@@ -1763,6 +1813,47 @@ def _exit_reference_prices(tickers: set) -> Dict[str, float]:
     return prices
 
 
+def _seconds_until_exit_window(now_utc: datetime, hh: int, mm: int) -> float:
+    """Seconds until the next occurrence of hh:mm UTC (today or tomorrow)."""
+    target = now_utc.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if target <= now_utc:
+        target += timedelta(days=1)
+    return (target - now_utc).total_seconds()
+
+
+#: Analyst fail-open sentinels (see ``_neutral_debate`` in pipeline/graph.py).
+#: A report carrying one of these is "no data", not "no signal".
+_NO_DATA_MARKERS = ("unavailable this run", "NO-DATA")
+
+
+def _report_text(report: Any) -> str:
+    """Thesis + citations as one searchable string (dict or model)."""
+    if isinstance(report, dict):
+        thesis = report.get("thesis") or ""
+        citations = report.get("citations") or []
+    else:
+        thesis = getattr(report, "thesis", "") or ""
+        citations = getattr(report, "citations", []) or []
+    return f"{thesis} {' '.join(str(c) for c in citations)}"
+
+
+def _entry_pass_degraded(decisions: List[Dict[str, Any]]) -> bool:
+    """True when a pass stored no real analysis (every report is a sentinel).
+
+    The analysts fail open: a dead provider still yields one neutral report
+    per role with ``... unavailable this run`` in the thesis.  That is not a
+    completed analysis, so it must not latch the session -- a later wake may
+    succeed once the provider recovers (2026-12-04: every call was rate
+    limited, and a healthy-looking latch would have cost the whole evening).
+    """
+    for decision in decisions or []:
+        for report in (decision.get("reports") or {}).values():
+            blob = _report_text(report)
+            if not any(marker in blob for marker in _NO_DATA_MARKERS):
+                return False
+    return True
+
+
 @app.command("overnight")
 def overnight(
     tickers: Optional[str] = typer.Option(None, "--tickers", help="Comma separated list of tickers"),
@@ -1771,14 +1862,20 @@ def overnight(
         help="Max concurrent overnight names (0 = OVERNIGHT_MAX_NAMES, default 5)",
     ),
     entry_before_close_min: int = typer.Option(
-        10, "--entry-before-close",
-        help="Run the entry cycle when this many minutes remain until close",
+        _env_int("DEFAULT_ENTRY_BEFORE_CLOSE", 10), "--entry-before-close",
+        help="Run the entry cycle when this many minutes remain until close. "
+             "The cloud entry sets 20 so a ~10-minute deepseek analysis "
+             "finishes inside the submit window (measured 2026-12-02).",
     ),
     exit_after_open_utc: str = typer.Option(
         "13:35", "--exit-after-open-utc",
         help="Earliest UTC time to exit overnight entries (09:35 ET in summer)",
     ),
     submit: bool = typer.Option(False, "--submit", help="Actually submit paper orders"),
+    exit_only: bool = typer.Option(
+        False, "--exit-only",
+        help="One wake: submit pending exits and stop (no entry cycle, no sleeps)",
+    ),
     no_wait: bool = typer.Option(
         False, "--no-wait",
         help="Test mode: one entry-planning pass + pending-exit listing, no sleeps (submit disabled)",
@@ -1807,6 +1904,11 @@ def overnight(
         print("no-wait test mode: --submit disabled (analysis-only pass)")
         submit = False
 
+    # A direct call (tests, scripts) that omits this argument receives the
+    # Typer OptionInfo object, which is truthy -- only a literal True may
+    # enable the one-pass mode.
+    exit_only = exit_only is True
+
     broker = AlpacaClient(key=api_key, secret=secret_key, paper_only=True)
     ticker_list = _parse_tickers(tickers)
     decision_store = _store()
@@ -1832,6 +1934,16 @@ def overnight(
           + (f"fraction={kelly['fraction']:.4f} (n={kelly['n']})"
              if kelly else "unusable (no scale-up)"))
 
+    # -- one analysis pass per session -------------------------------------
+    # 2026-12-04: nothing was bought, so ``entered_today`` stayed False and
+    # the loop re-ran the full 51-name analysis on every 60s wake -- four
+    # passes in 17 minutes at ~$2.3 each.  A completed pass that placed no
+    # orders latches the session (the gate below).  The latch is
+    # process-local by design: a fresh dispatch is a fresh session.
+    entry_pass_latched: Optional[str] = None
+    entry_pass_day: Optional[str] = None
+    entry_pass_count = 0
+
     try:
         while True:
             clock = _fetch_clock(broker)
@@ -1847,57 +1959,104 @@ def overnight(
             closes_in = seconds_until(clock.get("next_close"))
             actions = _recent_actions(session_store)
 
+            # entered_today is computed BEFORE the exit gate on purpose: an
+            # overnight entry logged today (by this run or by the evening
+            # primary -- shared session store) must never be exited by the
+            # same-day cycle; exits belong to the NEXT morning's run.
+            # Without this guard the loop would sell same-run entries
+            # minutes after buying them (the wake after the entry block
+            # satisfies is_open + exit_due; latent bug, never triggered
+            # because no scheduled run had reached the entry window yet).
+            entered_today = any(
+                a.get("kind") == "overnight_entry" and a.get("trade_date") == trade_date
+                for a in actions
+            )
             # -- morning exit (mechanical, idempotent) -----------------------
-            pending = pending_exits(actions, trade_date)
+            # Full history, NOT _recent_actions: the exit set must include a
+            # position however long it has been held.
+            pending = pending_exits(session_store.all_actions(), trade_date)
+            deferred_this_wake: List[str] = []
             exit_due = (now_utc.hour > exit_hh
                         or (now_utc.hour == exit_hh and now_utc.minute >= exit_mm))
-            if is_open and pending and not exit_due:
+            if pending and not exit_due:
                 print(f"{len(pending)} overnight entr(ies) held; "
                       f"exit window opens {exit_after_open_utc} UTC")
-            if is_open and pending and exit_due:
+            # Stale entries only (see entered_today above).  ``is_open`` is
+            # no longer required: a run that wakes after the close with a
+            # missed morning exit submits a resting market order that the
+            # broker fills at the next open -- same price, no 2-night hold.
+            if pending and exit_due and not entered_today:
                 if not submit:
                     print(f"[dry-run] would exit overnight entries: "
                           f"{', '.join(sorted(pending))}")
                 else:
                     positions: Dict[str, float] = {}
+                    positions_ok = True
                     try:
-                        for row in broker.get_positions():
-                            try:
-                                positions[str(row.get("symbol") or "").upper()] = \
-                                    float(row.get("qty") or 0.0)
-                            except (TypeError, ValueError):
-                                continue
-                    except Exception:
-                        positions = {}
+                        positions = _live_positions(broker)
+                    except Exception as exc:
+                        # Never report "resolved" on a failed fetch: that is
+                        # a skipped exit, not a flat account.
+                        positions_ok = False
+                        print(f"overnight exit: position fetch failed ({exc})")
                     price_map = _exit_reference_prices(pending)
-                    orders = exit_orders(pending, positions, price_map)
-                    if not orders:
-                        print("pending exits resolved (no live positions)")
+                    # "opg" when the market is closed (market-on-open
+                    # order, accepted outside regular hours, fills at the
+                    # next open = the exit-at-open contract); "day" when
+                    # open (sell immediately at market).
+                    orders = exit_orders(pending, positions, price_map,
+                                         time_in_force=("opg" if not is_open
+                                                        else "day")) if positions_ok else []
+                    if not positions_ok:
+                        print("overnight exit: skipped this wake — "
+                              "pending stays armed for the next one")
                     else:
-                        broker.submit_limit_orders([
-                            OrderPlan.model_validate(order) for order in orders
-                        ])
-                        for order in orders:
-                            session_store.log_action(
-                                trade_date=trade_date,
-                                ticker=str(order["ticker"]),
-                                side="sell",
-                                notional=float(order["quantity"]) * float(order["limit_price"]),
-                                kind="overnight_exit",
-                            )
-                        print(f"overnight exit submitted: "
-                              f"{', '.join(o['ticker'] for o in orders)}")
+                        kept, deferred = _split_fractional_exits(orders, is_open)
+                        deferred_this_wake = deferred
+                        if deferred:
+                            print("overnight exit deferred to the open: "
+                                  + ", ".join(deferred)
+                                  + " — fractional quantities must be DAY "
+                                    "orders (the broker rejects opg), so the "
+                                    "post-open run sells them")
+                        if kept:
+                            broker.submit_limit_orders([
+                                OrderPlan.model_validate(order)
+                                for order in kept
+                            ])
+                            for order in kept:
+                                session_store.log_action(
+                                    trade_date=trade_date,
+                                    ticker=str(order["ticker"]),
+                                    side="sell",
+                                    notional=float(order["quantity"]) * float(order["limit_price"]),
+                                    kind="overnight_exit",
+                                )
+                            print(f"overnight exit submitted: "
+                                  f"{', '.join(o['ticker'] for o in kept)}")
+                        elif not deferred:
+                            print("pending exits resolved (no live positions)")
+
+            if exit_only:
+                print("exit-only: pass complete — stopping")
+                break
+
+            if not is_open and deferred_this_wake:
+                # Nothing submittable before the session: sleeping to the
+                # open burns the 10-minute job budget and, because the kill
+                # lands before the persist step, loses the run's notify.
+                print("overnight guard: fractional exits wait for the open "
+                      f"({', '.join(deferred_this_wake)}) — exiting early")
+                break
 
             # -- evening entry (single pipeline pass; planner filters) --------
-            entered_today = any(
-                a.get("kind") == "overnight_entry" and a.get("trade_date") == trade_date
-                for a in actions
-            )
+            # (entered_today was computed earlier, before the exit gate)
             entry_window_open = no_wait or (
                 is_open and closes_in is not None
                 and closes_in <= entry_before_close_min * 60.0
             )
-            if entry_window_open and not entered_today:
+            if (entry_window_open and not entered_today
+                    and entry_pass_latched != trade_date):
                 components = _components(submit=submit)
                 if kelly:
                     components["account"]["kelly"] = dict(kelly)
@@ -1975,6 +2134,23 @@ def overnight(
                                 )
                             except Exception as exc:
                                 print(f"warning: failed to log overnight entry: {exc}")
+                # Latch: a completed pass that placed nothing must not be
+                # repeated this session.  A degraded pass (every report a
+                # fail-open sentinel) is NOT a completed analysis, so it may
+                # retry -- retrying is the only way out of a transient outage.
+                if entry_pass_day != trade_date:
+                    entry_pass_day, entry_pass_count = trade_date, 0
+                entry_pass_count += 1
+                placed = sum(len(d.get("orders") or []) for d in decisions)
+                if submit and not placed:
+                    if _entry_pass_degraded(decisions):
+                        print(f"overnight entry: pass {entry_pass_count} produced "
+                              "no usable analysis (fail-open sentinels) — not "
+                              "latching, a later wake may retry")
+                    else:
+                        entry_pass_latched = trade_date
+                        print(f"overnight entry: pass {entry_pass_count} produced "
+                              "no orders — latching for the day")
                 if no_wait:
                     print("no-wait: one pass complete — stopping")
                     break
@@ -1983,11 +2159,60 @@ def overnight(
                 print("no-wait: one pass complete — stopping")
                 break
             if not is_open:
+                if not pending or entered_today:
+                    if not pending and not entered_today:
+                        # Reconcile against the broker before going quiet.
+                        # Silence here is how week one's SPY sat unexited
+                        # for ten days while every run reported success.
+                        try:
+                            held = set(_live_positions(broker))
+                        except Exception:
+                            held = set()
+                        orphans = sorted(held - pending)
+                        if orphans:
+                            print("overnight WARNING: broker holds "
+                                  f"{', '.join(orphans)} but no pending exit "
+                                  "is tracked — investigate the session store")
+                    # Post-close with nothing to do -- either nothing is
+                    # held, or tonight's entries are already logged and
+                    # their exits belong to tomorrow's morning run.  Exit
+                    # instead of sleeping into the job timeout: a
+                    # late-delivered schedule event becomes a ~3-minute
+                    # visible no-op instead of a silent 30-minute sleep.
+                    print("overnight guard: post-close no-op — exiting early")
+                    break
+                if not exit_due:
+                    # Pending exit, pre-open, exit window imminent (the
+                    # morning dispatch lands ~1 min before 13:35 UTC):
+                    # hold for the window, do NOT sleep to the open --
+                    # the pre-open gap (~55 min) exceeds the morning
+                    # job's timeout, so a sleep-to-open swallowed the
+                    # exit gate every day of week one (five silent
+                    # timeout kills with an exit sitting pending).
+                    due_wait = _seconds_until_exit_window(
+                        now_utc, exit_hh, exit_mm)
+                    wait = min(due_wait, 3600.0)
+                    print(f"exit window opens in {wait:.0f}s — holding "
+                          f"for the gate (not sleeping to the open)")
+                    _sleep_with_chunks(max(wait, 1.0))
+                    continue
                 print(f"market closed; next open "
                       f"{clock.get('next_open', '?')} — sleeping (Ctrl+C aborts)")
                 wait = seconds_until(clock.get("next_open")) or _SLEEP_CHUNK_SECONDS
                 _sleep_with_chunks(min(wait, 3600.0))
                 continue
+            # Open market, nothing pending, and the entry window further
+            # out than the job could survive anyway: exit cheaply.  The
+            # sleep-to-window lead is capped at entry_before_close_min+16min
+            # so an on-time 20:35/20:49 arrival still sleeps into the
+            # window, while stray/no-op arrivals (e.g. a morning run with
+            # nothing held) stop burning their full job timeout.
+            max_sleep_lead = (entry_before_close_min * 60.0) + 960.0
+            if (is_open and not pending and not entered_today
+                    and closes_in is not None and closes_in > max_sleep_lead):
+                print(f"overnight guard: nothing pending, entry window far "
+                      f"({closes_in / 60.0:.0f} min) — exiting early")
+                break
             _sleep_with_chunks(_SLEEP_CHUNK_SECONDS)
     except KeyboardInterrupt:
         print("\nCtrl+C — overnight cycle ending (state persisted)")

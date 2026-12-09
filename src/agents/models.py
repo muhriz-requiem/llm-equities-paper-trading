@@ -101,3 +101,8 @@ class OrderPlan(BaseModel):
     quantity: float = Field(gt=0)
     limit_price: float = Field(gt=0.0)
     rationale: str
+    # "day" = regular session market order; "opg" = market-on-open,
+    # accepted OUTSIDE regular hours and filled at the next open -- the
+    # exit-at-open contract's instrument.  Default keeps every existing
+    # consumer byte-identical.
+    time_in_force: Literal["day", "opg", "cls"] = "day"

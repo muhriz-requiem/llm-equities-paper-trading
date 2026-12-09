@@ -176,3 +176,25 @@ def test_regime_sweep_prints_fire_rate_table(monkeypatch):
     assert "days evaluated: 10" in result.output
     assert "fear_z_threshold" in result.output
     assert "20.0%" in result.output
+
+
+def test_overnight_command_registration_keeps_its_options():
+    """Pin the Typer registration boundary for ``overnight``.
+
+    2026-11-20..25 outage: a helper (``_seconds_until_exit_window``) was
+    inserted between ``@app.command("overnight")`` and ``def overnight``,
+    so the decorator captured the HELPER and the real command became
+    unreachable.  Every cloud run then died with "No such option:
+    --submit" (exit code 2) before touching the broker -- while the whole
+    test suite stayed green, because tests call ``cli.overnight(...)``
+    directly and never exercise the registered command.  Assert on the
+    command surface, not just the function.
+    """
+    result = runner.invoke(cli.app, ["overnight", "--help"])
+    assert result.exit_code == 0
+    for option in ("--submit", "--no-wait", "--tickers", "--max-names",
+                   "--exit-after-open-utc"):
+        assert option in result.output, f"{option} missing from overnight help"
+
+    registered = {c.name: c.callback for c in cli.app.registered_commands}
+    assert registered["overnight"] is cli.overnight

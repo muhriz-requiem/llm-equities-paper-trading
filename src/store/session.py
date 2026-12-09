@@ -96,6 +96,35 @@ class SessionStore:
                 )
                 return int(cursor.lastrowid)
 
+    def all_actions(self) -> List[Dict[str, Any]]:
+        """Every logged action, oldest first.
+
+        The overnight exit set MUST be derived from the full history, not
+        a recency window: a position held longer than the window would
+        otherwise vanish from ``pending_exits`` and be held forever
+        (2026-11-16's SPY entry aged out of the 7-day lookback by 11/26
+        and the gate reported "nothing pending" while the broker still
+        held it).
+        """
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT id, trade_date, ts, ticker, side, notional, kind, order_id "
+                "FROM session_actions ORDER BY id"
+            ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "trade_date": row[1],
+                "ts": row[2],
+                "ticker": row[3],
+                "side": row[4],
+                "notional": float(row[5]),
+                "kind": row[6],
+                "order_id": row[7],
+            }
+            for row in rows
+        ]
+
     def actions_for_date(self, trade_date: str) -> List[Dict[str, Any]]:
         """All actions logged for ``trade_date`` (ISO date), oldest first."""
         with closing(self._connect()) as conn:

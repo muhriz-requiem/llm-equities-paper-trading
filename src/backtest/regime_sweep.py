@@ -126,7 +126,7 @@ def sweep_thresholds(
     ``vix_backwardation`` first).  Returns a JSON-safe report mapping
     each tunable key to its candidates' fire-rate rows.
     """
-    from src.data.regime import DEFAULT_THRESHOLDS, _resolve_thresholds
+    from src.data.regime import _resolve_thresholds
 
     base = _resolve_thresholds(baseline)
     history = collect_regime_history(raw)

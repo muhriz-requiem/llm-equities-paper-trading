@@ -6,15 +6,27 @@ never import ``src.agents.llm``, any ``src.broker.*`` module, or third-party
 packages, so that importing this module can never break test collection.
 """
 
-import asyncio
 import typing
 
 from src.agents.models import AnalystReport, DebateRecord
+
+_SKILL = (
+    "SKILL - how to judge a debate well:\n"
+    "- Steelman both sides before judging; never strawman the side you expect to lose.\n"
+    "- Rank evidence: hard data > filings > management commentary > news tone > narrative.\n"
+    "- Weigh recency, sample size and citation quality; discount uncited claims.\n"
+    "- Prefer the side with fewer unfalsifiable claims.\n"
+    "- State what evidence would change the verdict.\n"
+    "- If the evidence is genuinely balanced, return undecided rather than forcing a winner."
+)
 
 _SYSTEM_PROMPT = (
     "You are a rigorous research debate moderator. Given analyst reports for a "
     "ticker, you argue BOTH the bull and the bear perspectives, grounding every "
     "claim in the reports' citations. Respond only with structured data.\n"
+    "\n"
+    + _SKILL
+    + "\n"
     "\n"
     "Respond with exactly one JSON object with exactly these fields: "
     '`ticker` (string), `bull_points` (list of plain strings), `bear_points` '
@@ -73,7 +85,11 @@ async def run_debate(
     """
     system = _SYSTEM_PROMPT
     user = _build_user_prompt(ticker, reports)
-    result = await client.complete_json(system, user, DebateRecord, effort="low")
+    # The debate is the judgment step: it runs at the client's debate effort
+    # (``LLM_REASONING_EFFORT_DEBATE``, default = the general default).  Fakes
+    # without that attribute fall back to their own signature default.
+    effort = getattr(client, "debate_effort", None)
+    result = await client.complete_json(system, user, DebateRecord, effort=effort)
     return typing.cast(DebateRecord, result)
 
 

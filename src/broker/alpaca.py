@@ -4,7 +4,8 @@ from __future__ import annotations
 import math
 import time
 from collections import deque
-from typing import Callable
+from decimal import ROUND_DOWN, Decimal
+from typing import Any, Callable
 
 from src.agents.models import OrderPlan
 
@@ -55,7 +56,7 @@ class AlpacaClient:
         response = httpx.post(
             f"{self.base_url}{path}", json=payload, headers=headers, timeout=30.0
         )
-        response.raise_for_status()
+        self._raise_or_pass(response, "POST", path)
         return response.json()
 
     def _get(self, path: str) -> list:
@@ -69,8 +70,29 @@ class AlpacaClient:
         response = httpx.get(
             f"{self.base_url}{path}", headers=headers, timeout=30.0
         )
-        response.raise_for_status()
+        self._raise_or_pass(response, "GET", path)
         return response.json()
+
+    @staticmethod
+    def _raise_or_pass(response: Any, method: str, path: str) -> None:
+        """Re-raise HTTP errors WITH the response body attached to the log.
+
+        ``raise_for_status()`` alone discards the body -- the one place the
+        broker states WHY a request was refused (observed 2026-11-14..20:
+        five straight days of 403 Forbidden on /v2/orders with the reason
+        invisible, because the body never reached the log).
+        """
+        try:
+            response.raise_for_status()
+        except Exception:
+            body = ""
+            try:
+                body = (response.text or "").strip()[:300]
+            except Exception:
+                pass
+            print(f"broker {method} {path} -> HTTP {response.status_code}: "
+                  f"{body}", flush=True)
+            raise
 
     # Public API ------------------------------------------------------
 
@@ -94,20 +116,35 @@ class AlpacaClient:
                     "notional": f"{notional:.2f}",
                     "side": order.side,
                     "type": "market",
-                    "time_in_force": "day",
+                    "time_in_force": order.time_in_force,
                 }
             else:
                 # SELLs stay quantity-based: exits must flatten the exact
                 # held position, which a stale-price notional cannot
                 # guarantee (a dollar sell could leave a residual or
                 # oversell when the price moved since sizing).
-                qty = str(round(order.quantity, 6))
+                #
+                # Fractional holdings carry up to 9 decimals, and the
+                # quantity must never round UP past what is held: six
+                # decimal places turned a 0.018868792 SPY position into
+                # a 0.018869 request, which the broker rejected with
+                # ``403 insufficient qty available`` on every run from
+                # 2026-11-16 to 2026-12-02 -- and because that POST
+                # raises, it aborted the entry cycle too.  Truncate
+                # (never round) at Alpaca's 9-decimal limit, then print
+                # the plain decimal form.
+                qty = format(
+                    Decimal(str(order.quantity)).quantize(
+                        Decimal("0.000000001"), rounding=ROUND_DOWN
+                    ).normalize(),
+                    "f",
+                )
                 payload = {
                     "symbol": order.ticker,
                     "qty": qty,
                     "side": order.side,
                     "type": "market",
-                    "time_in_force": "day",
+                    "time_in_force": order.time_in_force,
                 }
             responses.append(self._post("/v2/orders", payload))
         return responses

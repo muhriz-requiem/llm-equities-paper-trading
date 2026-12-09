@@ -5,7 +5,7 @@ and the fail-safe degradation paths (missing/corrupt/junk state).
 """
 
 import json
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 

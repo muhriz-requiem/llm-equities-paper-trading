@@ -146,13 +146,19 @@ def exit_orders(
     tickers: Set[str],
     positions: Mapping[str, float],
     price_map: Mapping[str, float],
+    time_in_force: str = "day",
 ) -> List[Dict[str, Any]]:
     """Market-sell order dicts at held quantity for the pending tickers.
 
     A ticker with no live position (already flat, or the paper account
     was reset) is skipped — never re-sold.  ``limit_price`` carries the
     reference price for the audit trail only; the broker submits market
-    orders.
+    orders.  ``time_in_force``: "day" when the market is open (sell
+    immediately at market); "opg" (market-on-open) when it is not --
+    an opg order is accepted outside regular hours and fills at the
+    next open, which is the exit-at-open contract's instrument (a plain
+    day market order submitted pre-open/post-close is refused by the
+    broker, observed as week one's five-day 403 jam).
     """
     orders: List[Dict[str, Any]] = []
     for ticker in sorted(tickers):
@@ -174,5 +180,6 @@ def exit_orders(
             "quantity": held,
             "limit_price": reference,
             "rationale": "overnight exit (mechanical next-open sale)",
+            "time_in_force": time_in_force,
         })
     return orders

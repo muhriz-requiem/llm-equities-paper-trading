@@ -6,7 +6,6 @@ file use ``tmp_path``.
 """
 
 import pandas as pd
-import pytest
 
 import src.pairs.universe as universe_mod
 from src.data.cache import Cache

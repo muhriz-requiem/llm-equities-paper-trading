@@ -7,7 +7,6 @@ SELL_EXIT-only signals always pass.
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.pairs.book import BookEntry
 from src.pairs.risk import (

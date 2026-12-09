@@ -82,6 +82,6 @@ def test_reports_carry_citations():
 
 def test_every_report_mentions_ticker():
     fake = FakeLLM()
-    result = asyncio.run(run_analysts("AAPL", _inputs(), fake))
+    asyncio.run(run_analysts("AAPL", _inputs(), fake))
     for user_prompt in fake.prompts:
         assert "AAPL" in user_prompt

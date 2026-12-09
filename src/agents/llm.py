@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from typing import Any, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -27,6 +28,27 @@ DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "z-ai/glm-5.3-flash"
 DEFAULT_TIER = "fast"
 MAX_ATTEMPTS = 3
+
+#: Reasoning-effort levels the OpenCode Go gateway accepts.  The default is
+#: resolved from ``LLM_REASONING_EFFORT`` at client construction; the debate
+#: role may override it with ``LLM_REASONING_EFFORT_DEBATE`` (judgment role).
+DEFAULT_EFFORT = "low"
+VALID_EFFORTS = ("low", "medium", "high", "max")
+
+
+def _env_effort(name: str, default: str) -> str:
+    """Read a reasoning-effort env var; junk/empty falls back to ``default``."""
+    raw = (os.environ.get(name) or "").strip().lower()
+    return raw if raw in VALID_EFFORTS else default
+
+# Provider-agnostic env surface (2026-11-08): the client no longer assumes
+# OpenRouter.  ``LLM_API_KEY`` wins over the historic ``OPENROUTER_API_KEY``
+# (kept so existing .env files keep working unchanged); ``LLM_BASE_URL`` /
+# ``LLM_MODEL`` retarget the endpoint (e.g. OpenCode Go's OpenAI-compatible
+# gateway: https://opencode.ai/inference/go/openai/v1 with glm-5.3-flash).
+# Everything is unset -> the original OpenRouter defaults; nothing reads the
+# network at import time.
+GO_BASE_HOST = "opencode.ai"
 
 
 class LLMError(Exception):
@@ -67,10 +89,31 @@ class LLMClient:
         api_key: str | None = None,
         model: str | None = None,
         base_url: str | None = None,
+        effort: str | None = None,
     ) -> None:
-        self.api_key = api_key
-        self.model = model or _default_model()
-        self.base_url = base_url
+        self.api_key = (
+            api_key
+            if api_key
+            else (
+                os.environ.get("LLM_API_KEY")
+                or os.environ.get("OPENROUTER_API_KEY")
+                or None
+            )
+        )
+        self.model = model or os.environ.get("LLM_MODEL") or _default_model()
+        self.base_url = base_url or os.environ.get("LLM_BASE_URL") or None
+        # Reasoning effort: an explicit constructor value wins, then the env
+        # default, then "low" (the historic behaviour).  The debate role gets
+        # its own optional override -- it is the judgment step, so it is the
+        # natural place to spend more reasoning tokens.
+        explicit = (effort or "").strip().lower()
+        if explicit in VALID_EFFORTS:
+            self.default_effort = explicit
+        else:
+            self.default_effort = _env_effort("LLM_REASONING_EFFORT", DEFAULT_EFFORT)
+        self.debate_effort = _env_effort(
+            "LLM_REASONING_EFFORT_DEBATE", self.default_effort
+        )
         # Lazy handle: openai.AsyncOpenAI is built on first use only.
         self._client: Any = None
 
@@ -80,10 +123,22 @@ class LLMClient:
     def _get_client(self) -> Any:
         if self._client is None:
             import openai  # imported lazily so module import needs no openai config
+            import uuid
+
+            base_url = self.base_url or DEFAULT_BASE_URL
+            headers = {
+                # The OpenCode gateway asks third-party clients to identify
+                # themselves with their own user agent and a stable session
+                # id, so routing/prompt-cache optimization stays enabled.
+                "X-Opencode-Session": uuid.uuid4().hex,
+            }
+            if GO_BASE_HOST in (base_url or ""):
+                headers["User-Agent"] = "project_main-trading-pipeline/1.0"
 
             self._client = openai.AsyncOpenAI(
                 api_key=self.api_key,
-                base_url=self.base_url or DEFAULT_BASE_URL,
+                base_url=base_url,
+                default_headers=headers,
             )
         return self._client
 
@@ -92,14 +147,29 @@ class LLMClient:
     # ------------------------------------------------------------------
     async def _chat(self, system: str, user: str, effort: str) -> str:
         client = self._get_client()
-        response = await client.chat.completions.create(
-            model=self.model,
-            messages=[
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            extra_body={"reasoning_effort": effort},
-        )
+        }
+        try:
+            response = await client.chat.completions.create(
+                **kwargs, extra_body={"reasoning_effort": effort}
+            )
+        except Exception as exc:  # noqa: BLE001 - fall through on param rejection
+            # Some OpenAI-compatible gateways reject ``reasoning_effort``.
+            # One plain retry (without the extra param) inside the same
+            # attempt; anything else propagates to the outer retry loop.
+            lowered = str(exc).lower()
+            if "reasoning_effort" in lowered and (
+                "unsupported" in lowered or "unknown" in lowered
+                or "unrecognized" in lowered or "invalid" in lowered
+            ):
+                response = await client.chat.completions.create(**kwargs)
+            else:
+                raise
         return response.choices[0].message.content or ""
 
     async def _sleep(self, seconds: float) -> None:
@@ -109,13 +179,19 @@ class LLMClient:
     # ------------------------------------------------------------------
     # Retrying completion
     # ------------------------------------------------------------------
-    async def complete(self, system: str, user: str, effort: str = "low") -> str:
+    async def complete(self, system: str, user: str, effort: str | None = None) -> str:
         """Call ``_chat`` up to MAX_ATTEMPTS times with capped backoff.
+
+        ``effort`` overrides the client's default reasoning effort; ``None``
+        means "use the configured default" (``LLM_REASONING_EFFORT``).
 
         Backoff between attempts is ``min(2 ** attempt, 8)`` seconds, routed
         through ``await self._sleep(...)``. Exactly MAX_ATTEMPTS total calls
         are made; on the final failure an ``LLMError`` is raised.
         """
+        effort = (effort or self.default_effort).strip().lower()
+        if effort not in VALID_EFFORTS:
+            effort = self.default_effort
         last_error: Exception | None = None
         for attempt in range(MAX_ATTEMPTS):
             try:
@@ -169,7 +245,7 @@ class LLMClient:
         system: str,
         user: str,
         model_cls: Type[TModel],
-        effort: str = "low",
+        effort: str | None = None,
     ) -> TModel:
         """Complete, extract the first balanced JSON object, and validate it.
 

@@ -1,7 +1,6 @@
 import os
 import sys
 from pathlib import Path
-from typing import List, Dict
 
 try:
     from dotenv import load_dotenv

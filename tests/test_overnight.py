@@ -184,3 +184,15 @@ def test_exit_orders_skip_unheld_and_junk_prices():
 
 def test_exit_orders_empty_when_nothing_held():
     assert exit_orders({"AAPL"}, positions={}, price_map={"AAPL": 100.0}) == []
+
+
+def test_exit_orders_time_in_force():
+    """Exits carry their instrument: "opg" (market-on-open, accepted
+    outside regular hours) when the caller says so, "day" by default."""
+    orders = exit_orders(
+        {"AAPL"}, positions={"AAPL": 2.0}, price_map={"AAPL": 100.0},
+        time_in_force="opg")
+    assert orders[0]["time_in_force"] == "opg"
+    default = exit_orders({"AAPL"}, positions={"AAPL": 2.0},
+                          price_map={"AAPL": 100.0})
+    assert default[0]["time_in_force"] == "day"

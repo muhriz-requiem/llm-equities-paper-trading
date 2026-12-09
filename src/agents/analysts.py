@@ -49,6 +49,8 @@ except ImportError:  # pragma: no cover - alternate layout fallback
             summary: str = ""
             citations: list[str] = []
 
+from src.agents.playbooks import playbook_for
+
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +67,12 @@ OPTIONAL_ANALYSTS: tuple[str, ...] = ("insider", "institutional", "options_flow"
 ANALYSTS: tuple[str, ...] = CORE_ANALYSTS + OPTIONAL_ANALYSTS
 
 #: Sampling effort requested from the LLM client on every analyst call.
-_EFFORT = "low"
+#: ``None`` means "use the client's configured default" (``LLM_REASONING_EFFORT``
+#: in the env, resolved by :class:`src.agents.llm.LLMClient`).  Analysts are an
+#: extraction role, so the operator-facing default is ``high`` while the
+#: judgment role (debate) runs ``max``; see the deploy docs for the measured
+#: cost/latency trade-off.
+_EFFORT: str | None = None
 
 #: Cap on price observations embedded in the technical prompt (most recent kept).
 _MAX_PRICE_POINTS = 500
@@ -125,7 +132,7 @@ class AnalystClient(Protocol):
         user: str,
         model: type[AnalystReport],
         *,
-        effort: str = "low",
+        effort: str | None = None,
     ) -> AnalystReport | Awaitable[AnalystReport]:
         """Return a validated report for the prompt pair (or an awaitable of one)."""
         ...
@@ -322,19 +329,28 @@ def _serialize_options_flow(data: Any) -> str:
 
 
 def _system_prompt(name: str, ticker: str) -> str:
-    """Role definition plus the mandatory evidence-gated citation rules."""
+    """Role definition, role skill checklist, and evidence-gated citation rules."""
+    playbook = playbook_for(name)
+    skill_block = ""
+    if playbook:
+        skill_block = (
+            "SKILL - how to do this analysis well:\n"
+            + "\n".join(f"- {line}" for line in playbook)
+            + "\n\n"
+        )
     return (
         f"You are the {name} analyst covering {ticker}. Mandate: {_MANDATES[name]}. "
         "You receive ONLY the data supplied in the user message; you have no access "
         "to any other market data and must not assume, recall or invent any.\n"
         "\n"
-        "EVIDENCE-GATED CITATIONS (mandatory):\n"
-        "1. Ground every claim in `summary` in the supplied data only.\n"
+        + skill_block
+        + "EVIDENCE-GATED CITATIONS (mandatory):\n"
+        "1. Ground every claim in `thesis` in the supplied data only.\n"
         "2. Every entry in `citations` must point at evidence that literally appears "
         "in the supplied data (a field name, value, date or headline). Never "
         "fabricate a citation and never cite data you were not given.\n"
         "3. No evidence, no claim: if the supplied data is insufficient, say so in "
-        "`summary` and lower `confidence`.\n"
+        "`thesis` and lower `confidence`.\n"
         "4. NO-DATA sentinel: if the supplied data contains a line starting with "
         "`NO ` (for example `NO INSIDER FILINGS: ...`), your `citations` must be "
         "exactly that sentinel line -- it is the evidence that the data is "
@@ -424,7 +440,12 @@ def _analyst_specs(ticker: str, inputs: Mapping[str, Any]) -> list[tuple[str, st
 
 
 async def _complete(client: AnalystClient, system: str, user: str) -> AnalystReport:
-    """Invoke ``complete_json`` once, awaiting async clients transparently."""
+    """Invoke ``complete_json`` once, awaiting async clients transparently.
+
+    No concrete effort is passed (``effort=None``): the client's configured
+    default (``LLM_REASONING_EFFORT``) governs how hard the analysts think.
+    Fakes in tests keep their own signature default, so the seam stays trivial.
+    """
     outcome: AnalystReport | Awaitable[AnalystReport] = client.complete_json(
         system, user, AnalystReport, effort=_EFFORT
     )

@@ -21,7 +21,7 @@ if not _impl_ready():
 
 import asyncio
 
-from src.agents.analysts import ANALYSTS, OPTIONAL_ANALYSTS, _DATA_LABELS, run_analysts
+from src.agents.analysts import ANALYSTS, _DATA_LABELS, run_analysts
 from src.agents.models import AnalystReport
 
 _LABEL_TO_NAME = {f"{label} (JSON)": name for name, label in _DATA_LABELS.items()}

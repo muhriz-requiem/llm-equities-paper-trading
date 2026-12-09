@@ -23,7 +23,7 @@ import pandas as pd
 import pytest
 
 from src.data.regime import (NEUTRAL, PANIC, REGIME_NEUTRAL, REGIME_SERIES,
-                             RISK_OFF, compute_regime, fetch_regime)
+                             RISK_OFF, compute_regime)
 
 
 # --------------------------------------------------------------------------- #

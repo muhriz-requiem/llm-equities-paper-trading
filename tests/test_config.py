@@ -1,5 +1,4 @@
 import os
-import pytest
 from unittest.mock import patch
 
 from src.config import get_settings, SETTINGS, DEFAULT_WATCHLIST, DEFAULT_TIER_MODEL_MAP

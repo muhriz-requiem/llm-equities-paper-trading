@@ -23,7 +23,7 @@ import os
 import pandas as pd
 import pytest
 
-from src.backtest.sweep import parse_list, run_sweep, parse_param_option, run_param_sweep, PARAM_SWEEP_ALLOWED
+from src.backtest.sweep import parse_list, run_sweep, parse_param_option, run_param_sweep
 
 
 def _buy_shape() -> pd.Series:
@@ -142,7 +142,7 @@ def test_run_param_sweep_env_restored_after_each_combo():
         def fetch(name, period):
             return pd.DataFrame({"Close": _buy_shape()})
 
-        sweep = run_param_sweep(
+        run_param_sweep(
             ["GOOD"], periods=["2y"], horizons=[5],
             modes=["close"],
             param_grid={"Z_BUY_ENTRY": ["-2.0", "-1.5"]},
@@ -185,7 +185,7 @@ def test_run_param_sweep_prefetches_each_ticker_period_once():
         fetch_calls.append((name, period))
         return pd.DataFrame({"Close": _buy_shape()})
 
-    sweep = run_param_sweep(
+    run_param_sweep(
         ["T1", "T2"], periods=["2y", "5y"], horizons=[5],
         modes=["close"],
         param_grid={"Z_BUY_ENTRY": ["-2.0", "-1.5", "-1.0"]},
