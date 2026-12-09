@@ -18,27 +18,30 @@ part fails, and testing whether a different bet can be measured at all.
 | Language / runtime | Python 3.12, asyncio pipeline |
 | Tests | **701 passing**, ruff clean |
 | Execution | GitHub Actions + cron-job.org → Alpaca paper API |
-| Measured decisions | 1,222 stored decisions across 12 dates |
+| Measured decisions | 1,222 stored decisions across 12 dates; 475 analysable across 10 |
 | Live record | 2 round trips, **+$0.10** on $1,000 |
 
 ---
 
 ## 1. The v1 result (published 2026-11)
 
-| 2-year backtest, stake 0.20, 16 bps round trip, 28 names | Portfolio | SPY |
+| 2-year backtest, stake 0.20, 10 bps round trip, 28 names | Portfolio | SPY |
 |---|---|---|
-| Total return | **−15.4%** | +33.8% |
+| Total return | **−5.4%** | +33.8% |
 | Sharpe | **−0.40** | 1.23 |
 | Max drawdown | −12.8% | −18.6% |
 
 Daily-return correlation with the index: **0.07** — it is not a diversifier that
 happened to lag, it is a separate losing bet.
 
+`data/portfolio_backtest.json`, stake `0.20`, `cost_bps` 10, 299 days, 794
+trades, average deployed 53.1%.
+
 | Measure | n | Win rate | Sharpe | Verdict |
 |---|---|---|---|---|
-| Cost-free BUY side, 2y | 1123 | 0.489 | 0.84 | Kelly 0.086 — an edge, before costs |
-| With 16 bps round trip | 1123 | 0.489 | — | **Kelly `None`, `usable: false`** |
-| Portfolio vs SPY | 368 days | — | −0.40 | Loses money |
+| Cost-free BUY side, 2y | 1123 | 0.548 | 0.84 | Kelly 0.086 — an edge, before costs |
+| With 16 bps round trip | 1123 | 0.489 | −0.58 | **Kelly `None`, `usable: false`** |
+| Portfolio vs SPY | 299 days | — | −0.40 | Loses money |
 
 The signal is real and the signal is not tradable. Round-trip cost is
 `spread_bps + 2 × slippage_bps` = 10 + 2(3) = **16 bps** (`src/backtest/costs.py`).
@@ -54,28 +57,30 @@ stat was measured on a population live would partly have blocked.
 Rather than tune parameters, the sleeve was instrumented. Three measurements,
 each with a written decision rule *before* the data was looked at.
 
-**The overlay adds nothing.** Rank IC per date, 9 dates / 428 decisions, returns
-market-relative (`analysis/decision_audit_v2.py`):
+**The overlay adds nothing.** Rank IC per date, **10 dates / 475 analysable
+decisions** (1,222 stored; degraded passes dropped), returns market-relative
+(`analysis/decision_audit_v2.py`, verified 2026-12-08):
 
 | score | mean IC | t |
 |---|---|---|
-| analyst ensemble | −0.010 | −0.08 |
-| debate (bull/bear) | +0.005 | +0.04 |
-| quant −z (the entry trigger) | +0.025 | +0.16 |
+| analyst ensemble | −0.037 | −0.33 |
+| debate (bull/bear) | −0.043 | −0.31 |
+| quant −z (the entry trigger) | +0.058 | +0.40 |
 
 **And it leans the wrong way.** The ensemble is a low-volatility tilt that argues
 with the gate that produces the trades:
 
 | per-date correlation | mean | t |
 |---|---|---|
-| ensemble vs `daily_vol` | −0.336 | −5.78 |
-| ensemble vs `−z` | −0.322 | −8.65 |
-| debate vs `−z` | −0.405 | −8.49 |
+| ensemble vs `daily_vol` | −0.367 | −6.06 |
+| ensemble vs `−z` | −0.349 | −8.15 |
+| debate vs `−z` | −0.435 | −8.27 |
 
 Confidence-weighting or dropping information-free reports does not help
-(−0.020, flat across a 0.05–0.30 confidence floor), and conditional on
-volatility the ensemble contributes −0.036 (t = −0.48). That explains a fact
-that had looked like a bug: only 5 of 8 quant BUY signals were ever approved.
+(−0.046, flat across a 0.05–0.30 confidence floor), and conditional on
+volatility the ensemble contributes −0.022 (t = −0.32). That explains a fact
+that had looked like a bug: only **7 of 10** quant BUY signals were ever
+approved.
 
 **The hypothesis layer fails too.** A separate probe asked the model for
 falsifiable, mechanically checkable predicates over a fixed feature vocabulary,
@@ -85,9 +90,9 @@ problem: **0 of 19 eligible claims** reached |t| > 2 on the held-out slice; the
 best (1.19) sat *below* the median of the shuffled null (1.84).
 
 **The constraint is observation rate, not intelligence.** The quant BUY fires on
-1.9% of name-days — roughly one trade a night. At ~1.8% of equity per position,
-distinguishing a 5 bp edge from zero at 2σ would take on the order of 1,800
-nights. The system could not learn at the rate it traded.
+~2% of name-days (10 of 475) — roughly one trade a night. At ~1.8% of equity per
+position, distinguishing a 5 bp edge from zero at 2σ would take on the order of
+1,800 nights. The system could not learn at the rate it traded.
 
 ## 3. Reliability work that the measurements depended on
 
