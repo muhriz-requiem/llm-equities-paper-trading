@@ -40,16 +40,11 @@ No LLM calls, no broker calls, ~40 s. Writes `analysis/out/decision_audit_v2.csv
 
 ### Power, and how to read a null
 
-The standard error on the IC is roughly `1 / sqrt(names_per_date)` per date and
-`1 / sqrt(dates)` across dates, so:
-
-| dates available | smallest IC detectable at 2σ |
-|---|---|
-| 9 (Dec 2026) | ≈ 0.10–0.12 |
-| 20 | ≈ 0.07 |
-| 40 | ≈ 0.05 |
-
-A null therefore means "no **strong** sorting power", not "proven zero". The
+A positive-control simulation on the observed ten dates (1,000 draws, between-date
+sd 0.359) gives **~80% power at IC 0.35** and **~40% at 0.20**; the 80%-power
+minimum detectable IC at ten dates is **0.35**. (The earlier per-date heuristic
+is superseded by this simulation.) A null therefore means "no **strong** sorting
+power", not "proven zero". The
 audit gets more informative purely by accumulating clean run-days — which is
 why pass-level reliability (one pass per day, no dead days) is worth more than
 model tinkering.
@@ -253,16 +248,25 @@ Measured both ways:
 |---|---:|---:|
 | sleeve Sharpe | −0.40 | **−0.32** (159 bets/yr) |
 | SPY Sharpe | 1.23 | **+0.99** (466 calendar sessions) |
-| correlation with SPY | 0.071 (298 dates) | **0.031** (179 matched one-session nights) |
+| correlation with SPY (close-to-close, horizon-mismatched) | 0.071 (298 dates) | 0.031 (179 matched one-session nights) |
 
 Total returns are unaffected: sleeve **−5.4%**, SPY **+33.8%** on the decision
 dates and **+32.9%** on the calendar series. Maximum drawdowns are unaffected:
 −12.8% and −18.6%.
 
-The correlation is the one that moves most, and it moves in the direction the
-paper's argument needs: on like-for-like one-session pairs the sleeve and the
-index co-move *less* (0.031), not more. Quoting 0.071 as "near-zero co-movement"
-is defensible but loose; quoting 0.031 is exact.
+**Correction (2026-12-12): the correlation rows above are a horizon artefact.**
+The sleeve's returns are close-to-open, while the stored benchmark series is
+close-to-close; restricting to one-session gaps fixes the calendar mismatch, not
+the window mismatch. Against the index's actual overnight return
+(`open[t+1] / close[t] − 1`) on all 298 shared decision dates: correlation
+**0.693**, beta **0.724** (t 16.5), R² 0.480, sleeve mean −1.61 bp/night, index
+overnight mean +8.64 bp/night, **alpha −7.86 bp/night (t −2.9)**. Cumulative
+sleeve −5.28% versus **+20.12%** at beta-matched exposure. On the 178
+one-session-matched nights: correlation 0.654, beta 0.708, alpha −8.16 bp/night.
+So the sleeve is a high-beta overnight book that lost to its own exposure
+(beta paid, alpha did not, costs finished it) — not an uncorrelated one. The
+0.071/0.031 figures illustrate the horizon error only and must not be reported
+as the relationship between the sleeve and the market.
 
 A 14.2% single-day move in the stored index series on 2025-05-13 looks like an
 error and is not one: it is 22 calendar sessions of SPY compounded, because the

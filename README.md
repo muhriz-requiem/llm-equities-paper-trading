@@ -1,5 +1,7 @@
 # LLM-driven equities research lab
 
+[![tests](https://github.com/muhriz-requiem/llm-equities-paper-trading/actions/workflows/ci.yml/badge.svg)](https://github.com/muhriz-requiem/llm-equities-paper-trading/actions/workflows/ci.yml)
+
 **The strategy result is negative. This repository publishes it, then measures why —
 and rebuilds the research around the answer.**
 
@@ -36,12 +38,18 @@ dates rather than calendar sessions: 299 overnight bets over 1.88 years. On a
 comparable basis the sleeve is **−0.32** (159 bets a year) against **+0.99** for
 SPY over 466 sessions; `analysis/benchmark_conventions.py` prints both.
 
-Daily-return correlation with the index: **0.07** — it is not a diversifier that
-happened to lag, it is a separate losing bet. On the 179 decision dates that
-follow a single session, which is the like-for-like comparison, it is **0.03**.
+**Exposure-matched benchmark (corrected 2026-12-12).** The earlier "0.07
+correlation / 0.03 like-for-like" figures compared the sleeve's close-to-open
+returns with the index's close-to-close returns; that was a horizon artefact.
+Against the index's actual overnight move on the 298 shared decision dates, the
+sleeve's correlation is **0.693** (beta **0.724**, t 16.5; R² 0.480) and alpha
+is **−7.86 bp/night** (t −2.9). It is a high-beta overnight book that lost to
+its own exposure, not an uncorrelated one: cumulative sleeve **−5.28%** against
+**+20.12%** for the index at beta-matched exposure. On the 178 one-session-matched
+nights alone: correlation 0.654, beta 0.708, alpha −8.16 bp/night.
 
-`data/portfolio_backtest.json`, stake `0.20`, `cost_bps` 10, 299 days, 794
-trades, average deployed 53.1%.
+`data/portfolio_backtest.json`, stake `0.20`, `cost_bps` 10, 299 days, **794
+round trips** (1,588 executions), average deployed 53.1%.
 
 | Measure | n | Win rate | Sharpe | Verdict |
 |---|---|---|---|---|
@@ -96,10 +104,17 @@ problem: **0 of 19 eligible claims** reached |t| > 2 on the held-out slice; the
 largest absolute statistic (1.70, and negative in direction) sat *below* the
 median of the shuffled null (1.84).
 
-**The constraint is observation rate, not intelligence.** The quant BUY fires on
-~2% of name-days (10 of 475) — roughly one trade a night. At ~1.8% of equity per
-position, distinguishing a 5 bp edge from zero at 2σ would take on the order of
-1,800 nights. The system could not learn at the rate it traded.
+**The constraint is the number of independent dates, not intelligence.** The
+quant BUY is rare (10 of 475 name-days; the backtest averaged 2.66 positions a
+night, 794 round trips over 299 dates). A positive-control simulation on the
+observed ten analysis dates shows the design has ~80% power to detect a rank IC
+of **0.35** and ~40% power at 0.20; the 80%-power minimum detectable IC is
+**0.35**. The earlier "1,800 nights" heuristic is retired: it used the wrong
+constant for t = 2, an assumed 5 bps edge below the measured 8.1 bps gross edge,
+and a $90-notional illustration. The trade-count form gives ~3,600 trades for
+t = 2 and ~8,900 for 80% power at 5 bps — but the net edge is negative at both
+10 and 16 bps, so a trade count cannot be powered for a negative edge. The system
+could not learn at the rate it traded.
 
 ## 3. Reliability work that the measurements depended on
 
