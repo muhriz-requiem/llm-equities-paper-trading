@@ -192,9 +192,16 @@ def test_overnight_command_registration_keeps_its_options():
     """
     result = runner.invoke(cli.app, ["overnight", "--help"])
     assert result.exit_code == 0
+    # Assert on the registered command's parameter surface rather than scraping
+    # help text: rich/Typer wrap and style help differently across terminal widths
+    # and versions, but the registered options are deterministic.
+    import typer
+    command = typer.main.get_command(cli.app).commands["overnight"]
+    registered_options = {opt for param in command.params
+                          for opt in getattr(param, "opts", ())}
     for option in ("--submit", "--no-wait", "--tickers", "--max-names",
                    "--exit-after-open-utc"):
-        assert option in result.output, f"{option} missing from overnight help"
+        assert option in registered_options, f"{option} missing from overnight command"
 
     registered = {c.name: c.callback for c in cli.app.registered_commands}
     assert registered["overnight"] is cli.overnight
