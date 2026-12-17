@@ -11,3 +11,4 @@ python-dotenv
 edgartools>=5.31
 statsmodels>=0.14
 lxml
+pytest
